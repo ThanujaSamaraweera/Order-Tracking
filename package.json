@@ -1,0 +1,19 @@
+{
+  "name": "basilur-order-tracking",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Order lifecycle dashboard for Basilur operations",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "ioredis": "^6.0.0",
+    "mssql": "^11.0.1",
+    "xlsx": "^0.18.5"
+  }
+}

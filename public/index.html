@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Basilur Order Atlas - Enterprise Order Movement & Fulfilment Platform, Engineered by CittaCube">
+  <title>Order Atlas | Basilur Operations</title>
+  <link rel="icon" type="image/png" href="/asserts/cittacube-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Branded Splash & Refresh Overlay -->
+  <div id="branded-loader" class="branded-loader" aria-hidden="true">
+    <div class="loader-content">
+      <div class="crest-glow-wrap">
+        <img src="/asserts/basilur-transparent.png" alt="Basilur Tea" class="loader-crest">
+        <div class="loader-pulse-ring"></div>
+      </div>
+      <div class="loader-text-wrap">
+        <span class="loader-brand-title">BASILUR TEA</span>
+        <span class="loader-subtitle">OPERATIONS ATLAS</span>
+        <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+        <p class="loader-status" id="loader-status-text">Synchronizing orders from ERP...</p>
+      </div>
+      <div class="loader-credit">
+        <img src="/asserts/cittacube-icon.png" alt="CittaCube" class="credit-icon">
+        <span>Engineered by <strong>CittaCube</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Executive Top Navigation Bar -->
+    <header class="app-header">
+      <div class="app-header-inner">
+        <!-- Brand Group: Basilur Luxury Crest & Operations Atlas -->
+        <div class="header-brand">
+          <div class="brand-crest-box" title="Basilur Tea">
+            <img src="/asserts/basilur-transparent.png" alt="Basilur Logo" class="brand-crest-img">
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">BASILUR</span>
+            <small class="brand-sub">TEA OPERATIONS</small>
+          </div>
+          <div class="header-divider" aria-hidden="true"></div>
+          <div class="header-title-box">
+            <div class="header-title-row">
+              <h1 class="header-title">Order Atlas</h1>
+              <span class="header-env-badge">ENTERPRISE</span>
+            </div>
+            <span class="header-sub">Production, Material Receipts &amp; Shipment Tracking</span>
+          </div>
+        </div>
+
+        <!-- Center System Status & Metadata Pills -->
+        <div class="header-center">
+          <!-- ERP Connection Status -->
+          <div class="status-pill" title="Live SyteLine ERP Database Connection">
+            <span class="status-dot pulse"></span>
+            <div class="status-pill-text">
+              <span class="pill-label">ERP LINK</span>
+              <strong id="connection-label">Checking...</strong>
+            </div>
+          </div>
+
+          <!-- Last Synchronization Timestamp -->
+          <div class="sync-pill" title="Last background data sync timestamp">
+            <span class="sync-clock-icon">⏱</span>
+            <div class="sync-pill-text">
+              <span class="pill-label">LAST SYNC</span>
+              <strong id="last-updated">--</strong>
+            </div>
+          </div>
+
+          <!-- CittaCube Partner Badge -->
+          <div class="cittacube-pill" title="Order Tracking Suite engineered by CittaCube">
+            <img src="/asserts/cittacube-icon.png" alt="CittaCube" class="cittacube-pill-icon">
+            <div class="cittacube-pill-text">
+              <span class="partner-label">DEVELOPED BY</span>
+              <strong class="partner-name">CittaCube</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Quick Controls -->
+        <div class="header-actions">
+          <!-- Theme Switch Button -->
+          <div class="theme-toggle-wrap">
+            <button class="theme-toggle-btn" id="theme-toggle-btn" type="button" aria-label="Toggle light/dark theme" title="Switch Theme">
+              <span class="toggle-track">
+                <span class="toggle-icon sun-icon">☀</span>
+                <span class="toggle-icon moon-icon">☾</span>
+                <span class="toggle-thumb"></span>
+              </span>
+              <span class="theme-label" id="theme-label">Light</span>
+            </button>
+          </div>
+
+          <!-- Print Report Button -->
+          <button class="topbar-print-btn" id="print-report-btn" type="button" title="Print report or save as PDF">
+            <span class="print-icon">🖨</span>
+            <span class="print-label">Print Report</span>
+          </button>
+
+          <!-- Refresh Button -->
+          <button class="refresh-btn" id="refresh-button" title="Refresh order data from ERP">
+            <span class="refresh-icon">↻</span>
+            <span class="refresh-label">Refresh</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area (Full-Width Single Window) -->
+    <main class="main-content" id="orders">
+      <!-- Executive Overview Hero -->
+      <section class="overview-hero">
+        <div class="hero-left">
+          <p class="hero-eyebrow">Enterprise Operations • Real-Time Order Lifecycle</p>
+          <h2 class="hero-title">Every order, one clear timeline.</h2>
+          <p class="hero-desc">Track production stages from purchase order creation to raw material inspection, MRN issuance, and final export shipment.</p>
+        </div>
+        <div class="hero-right">
+          <div class="hero-shortcuts" title="Quick keyboard navigation">
+            <span class="shortcut-tag"><kbd>/</kbd> Quick Search</span>
+            <span class="shortcut-tag"><kbd>Esc</kbd> Close Dialog</span>
+            <span class="shortcut-tag">1-Click Metric Filters</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Stats Cards -->
+      <section class="stats" id="stats" aria-label="Order Status Overview">
+        <article class="stat-card active" data-status="all" role="button" tabindex="0" title="Click to view all orders">
+          <div class="stat-head">
+            <span class="stat-label">Total orders</span>
+            <span class="stat-indicator all-indicator">●</span>
+          </div>
+          <strong class="stat-number" id="total-orders">--</strong>
+          <div class="stat-footer-row">
+            <span class="stat-note">all matching orders / jobs</span>
+            <span class="stat-action-hint">View all</span>
+          </div>
+        </article>
+
+        <article class="stat-card" data-status="awaiting" role="button" tabindex="0" title="Click to filter Awaiting Shipment">
+          <div class="stat-head">
+            <span class="stat-label">Awaiting shipment</span>
+            <span class="stat-indicator awaiting-indicator">●</span>
+          </div>
+          <strong class="stat-number" id="awaiting-shipment">--</strong>
+          <div class="stat-footer-row">
+            <span class="stat-note">all listed receipts dated</span>
+            <span class="stat-action-hint">Filter</span>
+          </div>
+        </article>
+
+        <article class="stat-card" data-status="progress" role="button" tabindex="0" title="Click to filter In Progress">
+          <div class="stat-head">
+            <span class="stat-label">In progress</span>
+            <span class="stat-indicator progress-indicator">●</span>
+          </div>
+          <strong class="stat-number" id="in-progress">--</strong>
+          <div class="stat-footer-row">
+            <span class="stat-note">material receipt pending</span>
+            <span class="stat-action-hint">Filter</span>
+          </div>
+        </article>
+
+        <article class="stat-card" data-status="shipped" role="button" tabindex="0" title="Click to filter Shipped">
+          <div class="stat-head">
+            <span class="stat-label">Shipped</span>
+            <span class="stat-indicator shipped-indicator">●</span>
+          </div>
+          <strong class="stat-number" id="shipped-orders">--</strong>
+          <div class="stat-footer-row">
+            <span class="stat-note">invoice date recorded</span>
+            <span class="stat-action-hint">Filter</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Toolbar & Filters -->
+      <section class="toolbar">
+        <div class="search-wrap search-order-wrap">
+          <span class="search-icon">⌕</span>
+          <input id="search-input" type="search" placeholder="Search order, customer, FG or lot (Press '/' to focus)" autocomplete="off" maxlength="200" aria-label="Search orders, customers, FG or lots">
+          <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Clear order search" title="Clear search">✕</button>
+        </div>
+
+        <div class="search-wrap search-job-wrap">
+          <span class="search-job-tag">JOB</span>
+          <input id="job-search-input" type="search" placeholder="Job # (e.g. 1, 45, 159)" autocomplete="off" maxlength="10" aria-label="Search Job number">
+          <button type="button" class="search-clear-btn" id="job-search-clear-btn" aria-label="Clear job search" title="Clear job search">✕</button>
+        </div>
+
+        <div class="quick-filters" aria-label="Quick status filters">
+          <button type="button" class="chip-filter active" data-val="all">All</button>
+          <button type="button" class="chip-filter" data-val="awaiting">Awaiting</button>
+          <button type="button" class="chip-filter" data-val="progress">In progress</button>
+          <button type="button" class="chip-filter" data-val="shipped">Shipped</button>
+        </div>
+
+        <select id="status-filter" class="status-dropdown" aria-label="Filter by order status">
+          <option value="all">All statuses</option>
+          <option value="shipped">Shipped</option>
+          <option value="awaiting">Awaiting shipment</option>
+          <option value="progress">In progress</option>
+        </select>
+
+        <button class="filter-btn" id="clear-filters" title="Reset search and filters">Clear filters</button>
+      </section>
+
+      <!-- Interactive Active Filters Chips Bar -->
+      <div class="active-filters-bar" id="active-filters-bar" style="display: none;">
+        <div class="active-filters-lead">
+          <span class="active-filters-icon">⚡</span>
+          <span class="active-filters-label">Active filters:</span>
+        </div>
+        <div class="active-filter-tags" id="active-filter-tags"></div>
+        <button type="button" class="btn-clear-tags" id="btn-clear-tags" title="Clear all active filters">✕ Reset all</button>
+      </div>
+
+      <!-- Sync Status Notification Banner -->
+      <p id="sync-status" class="sync-status" role="status" aria-live="polite"></p>
+
+      <!-- Table Section -->
+      <section class="table-card">
+        <div class="table-head">
+          <div class="table-head-left">
+            <div class="head-title-row">
+              <h3>Order movement</h3>
+              <span class="data-badge" id="data-badge">LIVE DATA</span>
+            </div>
+            <p id="result-count" role="status" aria-live="polite">Loading orders...</p>
+          </div>
+          <div class="table-head-right">
+            <button type="button" class="btn-table-excel" id="table-export-excel-btn" title="Download Excel (.xlsx) report with full details of searched jobs">
+              <span class="excel-icon">📊</span>
+              <span class="excel-text">Download Excel (.xlsx)</span>
+            </button>
+            <div class="cittacube-mini-tag" title="Powered by CittaCube Platform">
+              <img src="/asserts/cittacube-icon.png" alt="" class="mini-tag-icon">
+              <span>CittaCube Engine</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Order / Job</th>
+                <th>Order date</th>
+                <th>PO Add date</th>
+                <th>Materials received</th>
+                <th>MRN date (estimate)</th>
+                <th>Shipped</th>
+                <th>Status</th>
+                <th class="th-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="orders-body">
+              <tr><td colspan="8" class="empty-state">Loading order movement...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pager">
+          <button id="previous-page" class="pager-btn" disabled>← Previous</button>
+          <span id="page-label" class="page-label">Page --</span>
+          <button id="next-page" class="pager-btn" disabled>Next →</button>
+        </div>
+      </section>
+
+      <!-- Footer note -->
+      <footer class="main-footer">
+        <p class="footer-note">
+          Select an order to inspect material receipts. MRN dates use pick-list creation dates; actual print times are unavailable. Shipment status uses the latest invoice date for the whole order.
+        </p>
+        <div class="footer-brand-row">
+          <div class="footer-basilur">
+            <img src="/asserts/basilur-transparent.png" alt="Basilur Tea" class="footer-basilur-logo">
+            <span>Basilur Tea Operations Portal</span>
+          </div>
+          <div class="footer-cittacube">
+            <span>System developed &amp; maintained by</span>
+            <img src="/asserts/cittacube.png" alt="CittaCube" class="footer-cittacube-logo">
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Detail Dialog -->
+  <dialog id="detail-dialog" class="detail-dialog">
+    <div class="dialog-watermark">
+      <img src="/asserts/basilur-transparent.png" alt="" aria-hidden="true">
+    </div>
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <div class="dialog-head-text">
+          <p class="eyebrow">Order detail ledger</p>
+          <h2 id="dialog-title">--</h2>
+          <p id="dialog-subtitle" class="dialog-subtitle">--</p>
+        </div>
+        <button class="close-btn" id="close-dialog" aria-label="Close details" title="Close dialog">×</button>
+      </div>
+
+      <div class="timeline" id="timeline"></div>
+
+      <div class="materials-head">
+        <div class="materials-head-title">
+          <h3>Material receipt ledger</h3>
+          <span class="materials-sub">Inspection records &amp; pick-lists</span>
+        </div>
+        <span id="material-count" class="material-count-pill">--</span>
+      </div>
+
+      <div class="material-table-wrap">
+        <table class="material-table">
+          <thead>
+            <tr>
+              <th>Material code</th>
+              <th>Description</th>
+              <th>Lot number</th>
+              <th>Received</th>
+              <th>MRN date (estimate)</th>
+            </tr>
+          </thead>
+          <tbody id="materials-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Print Report Dialog -->
+  <dialog id="print-dialog" class="print-dialog">
+    <div class="print-dialog-inner">
+      <div class="print-dialog-header no-print">
+        <div class="print-dialog-title">
+          <p class="eyebrow">Export &amp; Print Preview</p>
+          <h3>Basilur Order Movement Report</h3>
+          <p class="print-dialog-sub">Formatted contract-wise summary and job-wise detail ledger</p>
+        </div>
+        <div class="print-dialog-actions">
+          <button type="button" class="print-action-btn primary" id="do-print-btn">🖨 Print / Save as PDF</button>
+          <button type="button" class="print-action-btn secondary" id="export-excel-modal-btn">📊 Download Excel (.xlsx)</button>
+          <button type="button" class="close-btn" id="close-print-dialog" aria-label="Close print preview">×</button>
+        </div>
+      </div>
+
+      <div class="print-document" id="print-document">
+        <!-- Dynamically rendered contract-wise & job-wise report -->
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/xlsx.full.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
