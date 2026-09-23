@@ -1,0 +1,13 @@
+services:
+  order-tracking:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: basilur-order-tracking
+    restart: unless-stopped
+    ports:
+      - "5063:5063"
+    env_file:
+      - .env
+    environment:
+      - PORT=5063

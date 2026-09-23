@@ -9,7 +9,7 @@ npm install
 npm start
 ```
 
-Open `http://localhost:3000`. Restart the Node process after changing server files, or use `npm run dev` for automatic restarts.
+Open `http://localhost:5063`. Restart the Node process after changing server files, or use `npm run dev` for automatic restarts.
 
 Copy `.env.example` to `.env` when setting up another machine. Local credentials in `.env` are ignored by Git. Set `DEMO_MODE=false` to query SQL Server; the default is demo mode.
 

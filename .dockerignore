@@ -1,0 +1,8 @@
+node_modules
+npm-debug.log
+.git
+.cache
+.env
+tests
+scratch_*.js
+*.md
