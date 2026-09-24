@@ -4,6 +4,14 @@ const statuses = new Set(['all', 'shipped', 'awaiting', 'progress']);
 function statusOf(order) {
   return order.shippedDate ? 'shipped' : order.receivedDate ? 'awaiting' : 'progress';
 }
+function parseFgFilter(fg) {
+  if (!fg) return new Set();
+  if (fg instanceof Set) return fg;
+  if (Array.isArray(fg)) return new Set(fg.map(s => String(s).trim().toLowerCase()).filter(Boolean));
+  if (typeof fg === 'string') return new Set(fg.split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
+  return new Set();
+}
+
 function parseOptions(query) {
   function integer(name, fallback, max) {
     if (query[name] === undefined) return fallback;
@@ -14,11 +22,23 @@ function parseOptions(query) {
   }
   const search = query.search ?? '';
   const job = query.job ?? query.suffix ?? '';
+  const fg = query.fg ?? '';
   const status = query.status ?? 'all';
   if (typeof search !== 'string' || search.length > 200) throw new Error('Search must be at most 200 characters');
   if (typeof job !== 'string' || job.length > 50) throw new Error('Job must be at most 50 characters');
+  if (typeof fg === 'string' && fg.length > 2000) throw new Error('FG item must be at most 2000 characters');
+  if (typeof fg !== 'string' && !Array.isArray(fg)) throw new Error('Invalid FG item filter');
   if (!statuses.has(status)) throw new Error('Invalid status');
-  return { page: integer('page', 1, 2147483647), pageSize: integer('pageSize', 100, 100), search: search.trim().toLowerCase(), job: job.trim().toLowerCase(), status };
+  const fgSet = parseFgFilter(fg);
+  return {
+    page: integer('page', 1, 2147483647),
+    pageSize: integer('pageSize', 100, 100),
+    search: search.trim().toLowerCase(),
+    job: job.trim().toLowerCase(),
+    fg: fgSet,
+    fgString: Array.from(fgSet).join(','),
+    status
+  };
 }
 
 function matchesJob(order, job) {
@@ -108,15 +128,18 @@ function scoreOrder(order, terms) {
 }
 
 function selectOrders(orders, options) {
-  const { search, job, status, pageSize } = options;
+  const { search, job, fg, status, pageSize } = options;
   const terms = search ? search.split(/\s+/).filter(Boolean) : [];
 
   const filtered = [];
   const stats = { total: 0, awaiting: 0, progress: 0, shipped: 0 };
 
+  const fgSet = parseFgFilter(fg);
+
   for (const order of orders) {
     if (status !== 'all' && statusOf(order) !== status) continue;
     if (job && !matchesJob(order, job)) continue;
+    if (fgSet.size > 0 && !fgSet.has((order.fgItem || '').trim().toLowerCase())) continue;
     const score = terms.length > 0 ? scoreOrder(order, terms) : 1;
     if (score <= 0) continue;
 
@@ -165,13 +188,16 @@ function selectOrders(orders, options) {
 }
 
 function getFilteredOrders(orders, options) {
-  const { search, job, status } = options;
+  const { search, job, fg, status } = options;
   const terms = search ? search.split(/\s+/).filter(Boolean) : [];
   const filtered = [];
+
+  const fgSet = parseFgFilter(fg);
 
   for (const order of orders) {
     if (status !== 'all' && statusOf(order) !== status) continue;
     if (job && !matchesJob(order, job)) continue;
+    if (fgSet.size > 0 && !fgSet.has((order.fgItem || '').trim().toLowerCase())) continue;
     if (terms.length > 0) {
       const score = scoreOrder(order, terms);
       if (score <= 0) continue;

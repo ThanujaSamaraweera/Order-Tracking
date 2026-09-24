@@ -16,14 +16,14 @@ const demoOrders = [
 
 const demoMaterials = {
   'SO-10482-00': [
-    { material: 'RM-10041', description: 'BOPP film, clear 40 micron', lotNumber: 'LOT-88241-A', receivedDate: '2026-09-07', mrnPrintedDate: '2026-09-09' },
-    { material: 'RM-10088', description: 'Assam black tea, OP grade', lotNumber: 'LOT-88241-B', receivedDate: '2026-09-08', mrnPrintedDate: '2026-09-09' },
-    { material: 'PK-20210', description: 'Printed carton, 100g', lotNumber: 'LOT-88241-C', receivedDate: '2026-09-08', mrnPrintedDate: '2026-09-09' },
-    { material: 'PK-20211', description: 'Gold foil inner seal', lotNumber: 'LOT-88241-D', receivedDate: '2026-09-08', mrnPrintedDate: '2026-09-09' }
+    { material: 'RM-10041', description: 'BOPP film, clear 40 micron', lotNumber: 'LOT-88241-A', poAddDate: '2026-08-30', receivedDate: '2026-09-07', mrnPrintedDate: '2026-09-09' },
+    { material: 'RM-10088', description: 'Assam black tea, OP grade', lotNumber: 'LOT-88241-B', poAddDate: '2026-08-30', receivedDate: '2026-09-08', mrnPrintedDate: '2026-09-09' },
+    { material: 'PK-20210', description: 'Printed carton, 100g', lotNumber: 'LOT-88241-C', poAddDate: '2026-08-30', receivedDate: '2026-09-08', mrnPrintedDate: '2026-09-09' },
+    { material: 'PK-20211', description: 'Gold foil inner seal', lotNumber: 'LOT-88241-D', poAddDate: '2026-08-30', receivedDate: '2026-09-08', mrnPrintedDate: '2026-09-09' }
   ],
   'SO-10479-01': [
-    { material: 'RM-10012', description: 'Ceylon tea, FBOP grade', lotNumber: 'LOT-88228-A', receivedDate: '2026-09-07', mrnPrintedDate: '2026-09-08' },
-    { material: 'RM-10019', description: 'Natural bergamot flavour', lotNumber: 'LOT-88228-B', receivedDate: '2026-09-06', mrnPrintedDate: '2026-09-08' }
+    { material: 'RM-10012', description: 'Ceylon tea, FBOP grade', lotNumber: 'LOT-88228-A', poAddDate: '2026-08-28', receivedDate: '2026-09-07', mrnPrintedDate: '2026-09-08' },
+    { material: 'RM-10019', description: 'Natural bergamot flavour', lotNumber: 'LOT-88228-B', poAddDate: '2026-08-28', receivedDate: '2026-09-06', mrnPrintedDate: '2026-09-08' }
   ]
 };
 
@@ -35,13 +35,14 @@ for (const order of demoOrders) {
     demoMaterials[key] = Array.from({ length: order.materialCount }, (_, index) => ({
       material: `DEMO-${index + 1}`, description: 'Demonstration material',
       lotNumber: `${order.lotNumber}-${index + 1}`,
+      poAddDate: order.poAddDate,
       receivedDate: order.receivedDate, mrnPrintedDate: order.mrnPrintedDate
     }));
   }
   order.materialCount = new Set(demoMaterials[key].map(row => row.material)).size;
 }
 
-const { getPool, queryOrders, queryMaterials } = require('./repository');
+const { getPool, queryOrders, queryMaterials, queryBatchMaterials } = require('./repository');
 const { parseOptions, selectOrders, getFilteredOrders } = require('./orders');
 const { buildExportWorkbook } = require('./export');
 const { createHash } = require('node:crypto');
@@ -113,23 +114,18 @@ app.get('/api/orders/export', async (req, res) => {
     }
     const filtered = getFilteredOrders(snapshot.orders, options);
     let materialRows = [];
-    if (filtered.length >= 1 && filtered.length <= 10) {
+    if (demoMode) {
       for (const ord of filtered) {
-        try {
-          let mats = [];
-          if (demoMode) {
-            mats = demoMaterials[`${ord.orderNumber}-${ord.suffix}`] || [];
-          } else {
-            mats = await materialCache.get(ord.orderNumber, ord.suffix);
-          }
-          if (mats && mats.length) {
-            for (const m of mats) {
-              materialRows.push({ orderNumber: ord.orderNumber, suffix: ord.suffix, ...m });
-            }
-          }
-        } catch {
-          // Continue gracefully if material query fails
+        const mats = demoMaterials[`${ord.orderNumber}-${ord.suffix}`] || [];
+        for (const m of mats) {
+          materialRows.push({ orderNumber: ord.orderNumber, suffix: ord.suffix, ...m });
         }
+      }
+    } else {
+      try {
+        materialRows = await queryBatchMaterials(filtered.map(o => ({ orderNumber: o.orderNumber, suffix: o.suffix })));
+      } catch (err) {
+        console.error('Batch material query error during export:', err.message);
       }
     }
     const buffer = buildExportWorkbook(filtered, materialRows);
@@ -147,6 +143,45 @@ app.get('/api/orders/status', async (_req, res) => {
   if (demoMode) return res.json({ available: true, refreshing: false, stale: false });
   await snapshotCache.ready;
   res.json(snapshotCache.status());
+});
+app.get('/api/orders/fg-items', async (req, res) => {
+  try {
+    const snapshot = demoMode
+      ? { orders: demoOrders }
+      : await snapshotCache.get(false);
+    if (!snapshot) return res.json({ items: [] });
+    // Apply same search/job/status filtering as main orders endpoint
+    let options;
+    try { options = parseOptions({ search: req.query.search, job: req.query.job, status: req.query.status, page: '1', pageSize: '100' }); }
+    catch { options = { search: '', job: '', fg: '', status: 'all' }; }
+    // Get orders filtered by search/job/status (but not by fg, since that's what we're populating)
+    const filteredOrders = getFilteredOrders(snapshot.orders, { ...options, fg: '' });
+    // Collect distinct FG items from filtered orders
+    const fgMap = new Map();
+    for (const order of filteredOrders) {
+      if (order.fgItem) {
+        if (!fgMap.has(order.fgItem)) {
+          fgMap.set(order.fgItem, { item: order.fgItem, description: order.fgDescription || '', count: 1 });
+        } else {
+          fgMap.get(order.fgItem).count++;
+        }
+      }
+    }
+    let items = Array.from(fgMap.values());
+    // Further filter by type-ahead query if provided
+    const q = (req.query.q || '').trim().toLowerCase();
+    if (q) {
+      items = items.filter(fg =>
+        fg.item.toLowerCase().includes(q) ||
+        fg.description.toLowerCase().includes(q)
+      );
+    }
+    items.sort((a, b) => a.item.localeCompare(b.item));
+    res.json({ items: items.slice(0, 50) });
+  } catch (error) {
+    console.error('FG items query failed:', error.message);
+    res.status(503).json({ items: [] });
+  }
 });
 app.get('/api/orders/:orderNumber/:suffix/materials', async (req, res) => {
   const { orderNumber, suffix } = req.params;

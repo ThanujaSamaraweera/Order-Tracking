@@ -8,7 +8,9 @@ const state = {
   loading: false,
   hasData: false,
   refreshing: false,
-  updatedAt: null
+  updatedAt: null,
+  selectedFgs: new Map(), // Map<string, { item, description }>
+  get selectedFg() { return this.selectedFgs.values().next().value || null; }
 };
 
 const $ = selector => document.querySelector(selector);
@@ -31,6 +33,9 @@ let detailVersion = 0;
 let syncTimer;
 let expandedGroups = new Set();
 let isFirstLoad = true;
+let fgSearchTimer;
+let fgFocusedIndex = -1;
+let fgItems = [];
 
 /* ==========================================================================
    Theme Switcher Management
@@ -205,6 +210,7 @@ async function loadOrders(page = state.page, refresh = false, background = false
     const searchVal = $('#search-input')?.value?.trim() || '';
     const jobVal = $('#job-search-input')?.value?.trim() || '';
     const statusVal = $('#status-filter')?.value || 'all';
+    const fgVal = Array.from(state.selectedFgs.keys()).join(',');
     const params = new URLSearchParams({
       page: String(page),
       pageSize: String(state.pageSize),
@@ -212,6 +218,7 @@ async function loadOrders(page = state.page, refresh = false, background = false
       status: statusVal
     });
     if (jobVal) params.set('job', jobVal);
+    if (fgVal) params.set('fg', fgVal);
     if (refresh) params.set('refresh', '1');
     const response = await fetch('/api/orders?' + params, { signal: controller.signal, cache: 'no-store' });
     if (!response.ok) throw new Error('Could not load order data');
@@ -330,6 +337,28 @@ function updateActiveFiltersBar() {
         applyFilters(true);
       }
     });
+  }
+  if (state.selectedFgs.size > 0) {
+    if (state.selectedFgs.size <= 3) {
+      for (const [itemCode, fgObj] of state.selectedFgs.entries()) {
+        tags.push({
+          type: 'fg',
+          label: `FG: ${itemCode}`,
+          clear: () => {
+            toggleFgItem(fgObj);
+          }
+        });
+      }
+    } else {
+      tags.push({
+        type: 'fg',
+        label: `${state.selectedFgs.size} FGs Selected`,
+        clear: () => {
+          clearFgSelection(false);
+          applyFilters(true);
+        }
+      });
+    }
   }
   if (statusVal && statusVal !== 'all') {
     const statusLabel = statusVal === 'awaiting' ? 'Awaiting shipment' : statusVal === 'progress' ? 'In progress' : 'Shipped';
@@ -462,6 +491,7 @@ function renderOrders() {
       const jobSearchInput = $('#job-search-input');
       if (jobSearchInput) jobSearchInput.value = '';
       $('#job-search-clear-btn')?.classList.remove('visible');
+      clearFgSelection();
       syncFilterUI('all');
       applyFilters(true);
     });
@@ -610,7 +640,7 @@ async function openDetails(orderNumber, suffix) {
   }
 
   const matBody = $('#materials-body');
-  if (matBody) matBody.innerHTML = '<tr><td colspan="5" class="empty-state">Loading materials...</td></tr>';
+  if (matBody) matBody.innerHTML = '<tr><td colspan="6" class="empty-state">Loading materials...</td></tr>';
   const dialog = $('#detail-dialog');
   if (dialog && !dialog.open) dialog.showModal();
 
@@ -626,15 +656,16 @@ async function openDetails(orderNumber, suffix) {
           <td><strong>${escapeHtml(material.material || '\u2014')}</strong></td>
           <td>${escapeHtml(material.description || '\u2014')}</td>
           <td class="mono">${escapeHtml(material.lotNumber || '\u2014')}</td>
+          <td>${formatDate(material.poAddDate)}</td>
           <td>${formatDate(material.receivedDate)}</td>
           <td>${formatDate(material.mrnPrintedDate)}</td>
         </tr>
-      `).join('') : '<tr><td colspan="5" class="empty-state">No material rows found.</td></tr>';
+      `).join('') : '<tr><td colspan="6" class="empty-state">No material rows found.</td></tr>';
     }
   } catch (error) {
     if (version !== detailVersion || error.name === 'AbortError') return;
     if (countEl) countEl.textContent = 'Unavailable';
-    if (matBody) matBody.innerHTML = '<tr><td colspan="5" class="empty-state error">Could not load material details. Close and reopen to retry.</td></tr>';
+    if (matBody) matBody.innerHTML = '<tr><td colspan="6" class="empty-state error">Could not load material details. Close and reopen to retry.</td></tr>';
   }
 }
 
@@ -645,7 +676,9 @@ async function exportToExcel() {
   const searchVal = $('#search-input')?.value?.trim() || '';
   const jobVal = $('#job-search-input')?.value?.trim() || '';
   const statusVal = $('#status-filter')?.value || 'all';
+  const fgVal = Array.from(state.selectedFgs.keys()).join(',');
   const params = new URLSearchParams({ search: searchVal, job: jobVal, status: statusVal });
+  if (fgVal) params.set('fg', fgVal);
   const exportUrl = `/api/orders/export?${params.toString()}`;
   const dateStr = new Date().toISOString().slice(0, 10);
   const filename = `Basilur_Orders_${dateStr}.xlsx`;
@@ -873,6 +906,198 @@ function openPrintPreview() {
 /* ==========================================================================
    Event Listeners & Initialization
    ========================================================================== */
+/* ==========================================================================
+   FG Item Multi-Select Dropdown Logic
+   ========================================================================== */
+function updateFgUI() {
+  const count = state.selectedFgs.size;
+  const wrap = $('#fg-search-wrap');
+  const badge = $('#fg-selected-badge');
+  const input = $('#fg-search-input');
+  const clearBtn = $('#fg-search-clear-btn');
+  const headerStatus = $('#fg-header-status');
+
+  if (wrap) wrap.classList.toggle('has-selection', count > 0);
+  if (clearBtn) clearBtn.classList.toggle('visible', count > 0);
+
+  if (badge) {
+    if (count === 1) {
+      badge.textContent = `1 Selected`;
+      const first = state.selectedFgs.values().next().value;
+      badge.title = `${first?.item}${first?.description ? ' — ' + first.description : ''}`;
+    } else if (count > 1) {
+      badge.textContent = `${count} Selected`;
+      badge.title = Array.from(state.selectedFgs.keys()).join(', ');
+    } else {
+      badge.textContent = '';
+      badge.title = '';
+    }
+  }
+
+  if (input) {
+    input.placeholder = count > 0 ? 'Search or add more FGs...' : 'Search FG item...';
+  }
+
+  if (headerStatus) {
+    headerStatus.textContent = count > 0 ? `${count} selected` : 'Select FG items';
+  }
+
+  // Update check states in existing rendered options
+  $$('#fg-dropdown-list .fg-option').forEach(opt => {
+    const idx = Number(opt.dataset.idx);
+    const item = fgItems[idx];
+    if (item) {
+      const isSelected = state.selectedFgs.has(item.item);
+      opt.classList.toggle('selected', isSelected);
+      opt.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    }
+  });
+}
+
+function clearFgSelection(keepDropdownOpen = false) {
+  state.selectedFgs.clear();
+  const input = $('#fg-search-input');
+  if (input) input.value = '';
+  updateFgUI();
+  updateActiveFiltersBar();
+  if (!keepDropdownOpen) {
+    closeFgDropdown();
+  } else {
+    // If kept open, fetch fresh suggestions for empty query so user can pick another FG
+    fetchFgSuggestions('');
+  }
+}
+
+function toggleFgItem(item) {
+  if (!item || !item.item) return;
+  if (state.selectedFgs.has(item.item)) {
+    state.selectedFgs.delete(item.item);
+  } else {
+    state.selectedFgs.set(item.item, item);
+  }
+  updateFgUI();
+  updateActiveFiltersBar();
+  expandedGroups.clear();
+  applyFilters(true);
+}
+
+function selectAllVisibleFgItems() {
+  for (const item of fgItems) {
+    if (item && item.item) {
+      state.selectedFgs.set(item.item, item);
+    }
+  }
+  updateFgUI();
+  updateActiveFiltersBar();
+  expandedGroups.clear();
+  applyFilters(true);
+}
+
+function closeFgDropdown() {
+  const dropdown = $('#fg-dropdown');
+  if (dropdown) dropdown.classList.remove('open');
+  const input = $('#fg-search-input');
+  if (input) input.setAttribute('aria-expanded', 'false');
+  fgFocusedIndex = -1;
+}
+
+function openFgDropdown() {
+  const dropdown = $('#fg-dropdown');
+  if (dropdown) dropdown.classList.add('open');
+  const input = $('#fg-search-input');
+  if (input) input.setAttribute('aria-expanded', 'true');
+}
+
+function highlightMatch(text, query) {
+  if (!query) return escapeHtml(text);
+  const idx = text.toLowerCase().indexOf(query.toLowerCase());
+  if (idx === -1) return escapeHtml(text);
+  const before = text.slice(0, idx);
+  const match = text.slice(idx, idx + query.length);
+  const after = text.slice(idx + query.length);
+  return `${escapeHtml(before)}<mark>${escapeHtml(match)}</mark>${escapeHtml(after)}`;
+}
+
+function renderFgDropdown(items, query) {
+  fgItems = items;
+  fgFocusedIndex = -1;
+  const list = $('#fg-dropdown-list');
+  if (!list) return;
+
+  updateFgUI();
+
+  if (!items.length) {
+    list.innerHTML = `
+      <div class="fg-dropdown-empty">
+        <span class="empty-icon">🔍</span>
+        ${query ? 'No FG items match "' + escapeHtml(query) + '"' : 'No FG items available'}
+      </div>`;
+    openFgDropdown();
+    return;
+  }
+
+  list.innerHTML = items.map((fg, idx) => {
+    const isSelected = state.selectedFgs.has(fg.item);
+    return `
+      <div class="fg-option${isSelected ? ' selected' : ''}" data-idx="${idx}" role="option" aria-selected="${isSelected ? 'true' : 'false'}">
+        <span class="fg-checkbox"></span>
+        <span class="fg-option-item">${highlightMatch(fg.item, query)}</span>
+        <span class="fg-option-desc">${highlightMatch(fg.description || '', query)}</span>
+        <span class="fg-option-count">${fg.count} job${fg.count !== 1 ? 's' : ''}</span>
+      </div>
+    `;
+  }).join('');
+
+  list.querySelectorAll('.fg-option').forEach(opt => {
+    opt.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = Number(opt.dataset.idx);
+      if (fgItems[idx]) {
+        toggleFgItem(fgItems[idx]);
+      }
+      $('#fg-search-input')?.focus();
+    });
+    opt.addEventListener('mouseenter', () => {
+      fgFocusedIndex = Number(opt.dataset.idx);
+      updateFgFocus();
+    });
+  });
+
+  openFgDropdown();
+}
+
+function updateFgFocus() {
+  const options = $$('#fg-dropdown-list .fg-option');
+  options.forEach((opt, i) => {
+    opt.classList.toggle('focused', i === fgFocusedIndex);
+  });
+  if (fgFocusedIndex >= 0 && options[fgFocusedIndex]) {
+    options[fgFocusedIndex].scrollIntoView?.({ block: 'nearest' });
+  }
+}
+
+async function fetchFgSuggestions(query) {
+  try {
+    const searchVal = $('#search-input')?.value?.trim() || '';
+    const jobVal = $('#job-search-input')?.value?.trim() || '';
+    const statusVal = $('#status-filter')?.value || 'all';
+
+    // If no search input is typed, but an order is expanded on screen, scope to that order
+    const effectiveSearch = searchVal || (expandedGroups.size === 1 ? Array.from(expandedGroups)[0] : '');
+
+    const params = new URLSearchParams({ status: statusVal });
+    if (effectiveSearch) params.set('search', effectiveSearch);
+    if (jobVal) params.set('job', jobVal);
+    if (query) params.set('q', query);
+    const response = await fetch('/api/orders/fg-items?' + params, { cache: 'no-store' });
+    if (!response.ok) return;
+    const data = await response.json();
+    renderFgDropdown(data.items || [], query);
+  } catch {
+    // Silently fail
+  }
+}
+
 function initEvents() {
   const searchInput = $('#search-input');
   const searchClearBtn = $('#search-clear-btn');
@@ -955,12 +1180,93 @@ function initEvents() {
     });
   });
 
+  // FG item multi-select searchable dropdown
+  const fgInput = $('#fg-search-input');
+  const fgClearBtn = $('#fg-search-clear-btn');
+  const fgSelectAllBtn = $('#fg-select-all-btn');
+  const fgHeaderClearBtn = $('#fg-clear-btn');
+
+  fgInput?.addEventListener('focus', () => {
+    const query = fgInput.value?.trim() || '';
+    fetchFgSuggestions(query);
+  });
+
+  fgInput?.addEventListener('click', () => {
+    const dropdown = $('#fg-dropdown');
+    if (!dropdown?.classList.contains('open')) {
+      const query = fgInput.value?.trim() || '';
+      fetchFgSuggestions(query);
+    }
+  });
+
+  fgInput?.addEventListener('input', () => {
+    clearTimeout(fgSearchTimer);
+    const query = fgInput.value?.trim() || '';
+    fgSearchTimer = setTimeout(() => {
+      fetchFgSuggestions(query);
+    }, 200);
+  });
+
+  fgInput?.addEventListener('keydown', (e) => {
+    const options = $$('#fg-dropdown-list .fg-option');
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      fgFocusedIndex = Math.min(fgFocusedIndex + 1, options.length - 1);
+      updateFgFocus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      fgFocusedIndex = Math.max(fgFocusedIndex - 1, 0);
+      updateFgFocus();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (fgFocusedIndex >= 0 && fgItems[fgFocusedIndex]) {
+        toggleFgItem(fgItems[fgFocusedIndex]);
+      } else if (options.length > 0 && fgItems[0]) {
+        toggleFgItem(fgItems[0]);
+      }
+    } else if (e.key === 'Escape') {
+      closeFgDropdown();
+      fgInput.blur();
+    }
+  });
+
+  fgClearBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    clearFgSelection(true);
+    fgInput?.focus();
+    expandedGroups.clear();
+    applyFilters(true);
+  });
+
+  fgSelectAllBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    selectAllVisibleFgItems();
+    fgInput?.focus();
+  });
+
+  fgHeaderClearBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    clearFgSelection(true);
+    fgInput?.focus();
+    expandedGroups.clear();
+    applyFilters(true);
+  });
+
+  // Close FG dropdown on outside click
+  document.addEventListener('pointerdown', (e) => {
+    const wrap = $('#fg-search-wrap');
+    if (wrap && !wrap.contains(e.target)) {
+      closeFgDropdown();
+    }
+  });
+
   // Clear filters button
   $('#clear-filters')?.addEventListener('click', () => {
     if (searchInput) searchInput.value = '';
     searchClearBtn?.classList?.remove?.('visible');
     if (jobSearchInput) jobSearchInput.value = '';
     jobSearchClearBtn?.classList?.remove?.('visible');
+    clearFgSelection();
     expandedGroups.clear();
     syncFilterUI('all');
     applyFilters(true);
@@ -1017,7 +1323,7 @@ function initEvents() {
   // Keyboard navigation
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', e => {
-      if (e.key === '/' && document.activeElement !== searchInput && document.activeElement !== jobSearchInput && !$('#detail-dialog')?.open && !$('#print-dialog')?.open) {
+      if (e.key === '/' && document.activeElement !== searchInput && document.activeElement !== jobSearchInput && document.activeElement !== fgInput && !$('#detail-dialog')?.open && !$('#print-dialog')?.open) {
         e.preventDefault();
         searchInput?.focus();
         searchInput?.select();

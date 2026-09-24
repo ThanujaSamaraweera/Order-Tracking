@@ -1056,6 +1056,264 @@ a {
   background: var(--line);
 }
 
+/* FG Item Searchable Dropdown */
+.fg-search-wrap {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  min-width: 200px;
+  max-width: 340px;
+  flex: 1.5;
+  color: var(--muted);
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s ease;
+}
+
+.fg-search-wrap:focus-within {
+  border-color: var(--green);
+  outline: 2px solid var(--green-glow);
+  box-shadow: 0 2px 10px var(--green-glow);
+}
+
+.fg-search-wrap.has-selection {
+  border-color: var(--green);
+}
+
+.fg-search-tag {
+  font: 10px var(--mono);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: color-mix(in srgb, var(--green) 14%, var(--surface-hover));
+  color: var(--green);
+  border: 1px solid color-mix(in srgb, var(--green) 25%, var(--line));
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-right: 6px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.fg-selected-badge {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  background: var(--green);
+  color: #ffffff;
+  font: 10px var(--mono);
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 12px;
+  margin-right: 6px;
+  flex-shrink: 0;
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+
+.fg-search-wrap.has-selection .fg-selected-badge {
+  display: inline-flex;
+}
+
+.fg-search-input-area {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 80px;
+}
+
+.fg-search-input-area input {
+  border: 0;
+  outline: 0;
+  padding: 10px 4px;
+  width: 100%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.fg-search-input-area input::placeholder {
+  color: var(--muted);
+}
+
+/* Dropdown panel */
+.fg-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -1px;
+  right: -1px;
+  z-index: 800;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 10px 36px rgba(0,0,0,0.18), 0 2px 10px rgba(0,0,0,0.08);
+  max-height: 380px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.fg-dropdown.open {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Multi-select Dropdown Header */
+.fg-dropdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  font: 11px var(--mono);
+  color: var(--muted);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.fg-dropdown-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fg-header-btn {
+  background: none;
+  border: 0;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+}
+
+.fg-header-btn:hover {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+
+.fg-dropdown-list {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  flex: 1;
+}
+
+.fg-dropdown-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.fg-dropdown-list::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 3px;
+}
+
+/* Dropdown items with Checkbox */
+.fg-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  border: 1px solid transparent;
+  user-select: none;
+}
+
+.fg-option:hover,
+.fg-option.focused {
+  background: var(--surface-hover);
+  border-color: var(--line);
+}
+
+.fg-option.selected {
+  background: color-mix(in srgb, var(--green) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--green) 30%, var(--line));
+}
+
+.fg-checkbox {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--paper);
+  color: transparent;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  transition: all 0.15s ease;
+}
+
+.fg-option.selected .fg-checkbox {
+  background: var(--green);
+  border-color: var(--green);
+  color: #ffffff;
+}
+
+.fg-option-item {
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--ink);
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.fg-option-desc {
+  font-size: 12px;
+  color: var(--muted);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fg-option-count {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--surface-hover);
+  border: 1px solid var(--line);
+  padding: 1px 7px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.fg-option mark {
+  background: color-mix(in srgb, var(--gold) 30%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.fg-dropdown-empty {
+  padding: 16px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.fg-dropdown-empty .empty-icon {
+  display: block;
+  font-size: 22px;
+  margin-bottom: 4px;
+  opacity: 0.5;
+}
+
 /* Quick Filter Chips */
 .quick-filters {
   display: flex;
@@ -1785,13 +2043,16 @@ tbody tr:last-child td {
   border: 0;
   border-radius: var(--radius-lg);
   padding: 0;
-  width: min(880px, calc(100vw - 32px));
+  width: min(1440px, calc(100vw - 48px));
+  max-width: 96vw;
+  max-height: 92vh;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow-modal);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4), 0 4px 20px rgba(0, 0, 0, 0.15);
   position: relative;
   overflow: hidden;
   border: 1px solid var(--line-strong);
+  margin: auto;
 }
 
 .detail-dialog::backdrop {
@@ -1823,14 +2084,18 @@ tbody tr:last-child td {
 .dialog-inner {
   position: relative;
   z-index: 1;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
 }
 
 .dialog-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 26px 30px;
+  padding: 24px 32px;
   border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
 }
 
 .dialog-head h2 {
@@ -1870,11 +2135,12 @@ tbody tr:last-child td {
 /* Detail Timeline */
 .timeline {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 26px 30px;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 20px 32px;
   border-bottom: 1px solid var(--line);
-  gap: 14px;
+  gap: 16px;
   background: var(--surface-hover);
+  flex-shrink: 0;
 }
 
 .timeline-step {
@@ -1927,11 +2193,12 @@ tbody tr:last-child td {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 22px 30px 14px;
+  padding: 20px 32px 14px;
+  flex-shrink: 0;
 }
 
 .materials-head h3 {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -1954,21 +2221,40 @@ tbody tr:last-child td {
 
 .material-table-wrap {
   overflow-x: auto;
-  padding: 0 16px 24px;
+  overflow-y: auto;
+  max-height: calc(92vh - 290px);
+  padding: 0 32px 28px;
+  flex: 1;
 }
 
 .material-table {
-  min-width: 680px;
-  font-size: 12px;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
 }
 
 .material-table th {
-  padding: 10px 16px;
-  background: transparent;
+  padding: 12px 14px;
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font: 11px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 2px solid var(--line-strong);
+  white-space: nowrap;
 }
 
 .material-table td {
-  padding: 12px 16px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.material-table tr:hover td {
+  background: var(--surface-hover);
 }
 
 .mono {
@@ -2058,6 +2344,10 @@ tbody tr:last-child td {
   }
   .search-wrap {
     max-width: 100%;
+  }
+  .fg-search-wrap {
+    max-width: 100%;
+    min-width: 0;
   }
   .quick-filters {
     overflow-x: auto;

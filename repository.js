@@ -142,36 +142,101 @@ async function queryOrders() {
 }
 async function queryMaterials(orderNumber, suffix) {
   const pool = await getPool();
-  const picks = await pool.request().input('orderNumber', sql.NVarChar(20), orderNumber)
-    .input('suffix', sql.SmallInt, Number(suffix)).query(`
-      SELECT DISTINCT jp.pick_list_num FROM dbo.k105_job_picklist jp
-      WHERE jp.job = @orderNumber AND jp.suffix = @suffix AND jp.pick_list_num IS NOT NULL
-      AND (EXISTS (SELECT 1 FROM dbo.co c WHERE c.co_num = jp.job AND (c.cust_num LIKE 'E%' OR c.cust_num LIKE 'L%'))
-        OR (NOT EXISTS (SELECT 1 FROM dbo.co c WHERE c.co_num = jp.job) AND EXISTS
-          (SELECT 1 FROM dbo.BI_IXS_Sales_Analysis s WHERE s.co_num = jp.job AND (s.cust_num LIKE 'E%' OR s.cust_num LIKE 'L%'))))
-      ORDER BY jp.pick_list_num;
-      SELECT jp.item, jp.lot, MAX(l.create_date) AS received_date
-      FROM dbo.k105_job_picklist jp LEFT JOIN dbo.lot l ON l.item = jp.item AND l.lot = jp.lot
-      WHERE jp.job = @orderNumber AND jp.suffix = @suffix GROUP BY jp.item, jp.lot;`);
-  const receipts = new Map(picks.recordsets[1].map(row => [JSON.stringify([row.item?.trim(), row.lot?.trim() || null]), dateOnly(row.received_date)]));
-  const materials = [];
-  const seen = new Set();
-  // Sequential report calls bound the database work; a pick list can contain multiple orders.
-  for (const pick of picks.recordsets[0]) {
-    const result = await pool.request().input('PickListNum', sql.BigInt, pick.pick_list_num)
-      .input('R_PrintFlg', sql.Int, 0).execute('dbo.k105_Rpt_JobMaterialPickListNewSp');
+  const result = await pool.request()
+    .input('orderNumber', sql.NVarChar(20), orderNumber)
+    .input('suffix', sql.SmallInt, Number(suffix))
+    .query(`
+      SELECT DISTINCT
+        jp.item AS material,
+        COALESCE(i.description, '') AS description,
+        jp.lot AS lot_number,
+        CAST(p.order_date AS date) AS po_added_date,
+        CAST(l.create_date AS date) AS received_date,
+        CAST(jp.CreateDate AS date) AS mrn_printed_date
+      FROM dbo.k105_job_picklist jp
+      LEFT JOIN dbo.item i ON i.item = jp.item
+      LEFT JOIN dbo.lot l ON l.item = jp.item AND l.lot = jp.lot
+      LEFT JOIN dbo.po p ON p.po_num = (
+        CASE 
+          WHEN jp.lot LIKE 'PO%' AND CHARINDEX('-', jp.lot) > 0 
+            THEN SUBSTRING(jp.lot, 1, CHARINDEX('-', jp.lot) - 1)
+          WHEN jp.lot LIKE 'PO%' 
+            THEN jp.lot
+          ELSE NULL
+        END
+      )
+      WHERE jp.job = @orderNumber AND jp.suffix = @suffix
+      ORDER BY jp.item, jp.lot;
+    `);
+
+  return result.recordset.map(row => ({
+    material: String(row.material || '').trim(),
+    description: String(row.description || '').trim(),
+    lotNumber: row.lot_number ? String(row.lot_number).trim() : null,
+    poAddDate: dateOnly(row.po_added_date),
+    receivedDate: dateOnly(row.received_date),
+    mrnPrintedDate: dateOnly(row.mrn_printed_date)
+  }));
+}
+
+async function queryBatchMaterials(orderKeys) {
+  if (!orderKeys || orderKeys.length === 0) return [];
+  const pool = await getPool();
+  const chunkSize = 1000;
+  const allRows = [];
+
+  for (let i = 0; i < orderKeys.length; i += chunkSize) {
+    const chunk = orderKeys.slice(i, i + chunkSize);
+    const valuesList = chunk.map(k => `('${String(k.orderNumber).replace(/'/g, "''")}', ${Number(k.suffix) || 0})`).join(',');
+    
+    const result = await pool.request().query(`
+      SET NOCOUNT ON;
+      CREATE TABLE #targets (job nvarchar(20), suffix smallint);
+      INSERT INTO #targets VALUES ${valuesList};
+      CREATE CLUSTERED INDEX IX_targets ON #targets(job, suffix);
+
+      SELECT DISTINCT
+        jp.job AS order_number,
+        jp.suffix,
+        jp.item AS material,
+        COALESCE(i.description, '') AS description,
+        jp.lot AS lot_number,
+        CAST(p.order_date AS date) AS po_added_date,
+        CAST(l.create_date AS date) AS received_date,
+        CAST(jp.CreateDate AS date) AS mrn_printed_date
+      FROM dbo.k105_job_picklist jp
+      INNER JOIN #targets t ON t.job = jp.job AND t.suffix = jp.suffix
+      LEFT JOIN dbo.item i ON i.item = jp.item
+      LEFT JOIN dbo.lot l ON l.item = jp.item AND l.lot = jp.lot
+      LEFT JOIN dbo.po p ON p.po_num = (
+        CASE 
+          WHEN jp.lot LIKE 'PO%' AND CHARINDEX('-', jp.lot) > 0 
+            THEN SUBSTRING(jp.lot, 1, CHARINDEX('-', jp.lot) - 1)
+          WHEN jp.lot LIKE 'PO%' 
+            THEN jp.lot
+          ELSE NULL
+        END
+      )
+      ORDER BY jp.job, jp.suffix, jp.item, jp.lot;
+
+      DROP TABLE #targets;
+    `);
+
     for (const row of result.recordset || []) {
-      if (String(row.job ?? '').trim() !== orderNumber || Number(row.suffix) !== Number(suffix) || !row.item) continue;
-      const material = {
-        material: row.item.trim(), description: row.description || '',
-        lotNumber: row.lot?.trim() || null,
-        receivedDate: receipts.get(JSON.stringify([row.item.trim(), row.lot?.trim() || null])) || null,
-        mrnPrintedDate: dateOnly(row.CreateDate)
-      };
-      const identity = JSON.stringify(material);
-      if (!seen.has(identity)) { seen.add(identity); materials.push(material); }
+      allRows.push({
+        orderNumber: String(row.order_number).trim(),
+        suffix: String(row.suffix ?? 0),
+        material: String(row.material || '').trim(),
+        description: String(row.description || '').trim(),
+        lotNumber: row.lot_number ? String(row.lot_number).trim() : null,
+        poAddDate: dateOnly(row.po_added_date),
+        receivedDate: dateOnly(row.received_date),
+        mrnPrintedDate: dateOnly(row.mrn_printed_date)
+      });
     }
   }
-  return materials;
+
+  return allRows;
 }
-module.exports = { getPool, closePool, queryOrders, queryMaterials };
+module.exports = { getPool, closePool, queryOrders, queryMaterials, queryBatchMaterials };
+

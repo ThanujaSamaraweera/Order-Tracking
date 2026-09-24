@@ -197,6 +197,25 @@
           <button type="button" class="search-clear-btn" id="job-search-clear-btn" aria-label="Clear job search" title="Clear job search">✕</button>
         </div>
 
+        <div class="fg-search-wrap" id="fg-search-wrap">
+          <span class="fg-search-tag">FG ITEM</span>
+          <span class="fg-selected-badge" id="fg-selected-badge"></span>
+          <div class="fg-search-input-area">
+            <input id="fg-search-input" type="text" placeholder="Search FG item..." autocomplete="off" maxlength="200" aria-label="Search finished good item" aria-expanded="false" aria-controls="fg-dropdown-list" role="combobox">
+          </div>
+          <button type="button" class="search-clear-btn" id="fg-search-clear-btn" aria-label="Clear FG item filter" title="Clear FG filter">✕</button>
+          <div class="fg-dropdown" id="fg-dropdown" role="listbox" aria-label="FG item suggestions">
+            <div class="fg-dropdown-header" id="fg-dropdown-header">
+              <span id="fg-header-status">Select FG items</span>
+              <div class="fg-dropdown-header-actions">
+                <button type="button" class="fg-header-btn" id="fg-select-all-btn">Select all</button>
+                <button type="button" class="fg-header-btn" id="fg-clear-btn">Clear</button>
+              </div>
+            </div>
+            <div class="fg-dropdown-list" id="fg-dropdown-list"></div>
+          </div>
+        </div>
+
         <div class="quick-filters" aria-label="Quick status filters">
           <button type="button" class="chip-filter active" data-val="all">All</button>
           <button type="button" class="chip-filter" data-val="awaiting">Awaiting</button>
@@ -327,7 +346,8 @@
               <th>Material code</th>
               <th>Description</th>
               <th>Lot number</th>
-              <th>Received</th>
+              <th>PO Add date</th>
+              <th>Material received date</th>
               <th>MRN date (estimate)</th>
             </tr>
           </thead>
