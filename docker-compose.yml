@@ -1,3 +1,4 @@
+name: order-tracking
 services:
   order-tracking:
     build:
